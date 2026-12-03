@@ -8,9 +8,64 @@
 <style>
 html,body{margin:0;padding:0;height:100%;background:#F4F1E8}
 iframe{position:fixed;inset:0;width:100%;height:100%;height:100dvh;border:0;display:block}
+#gbtn{position:fixed;z-index:5;display:none;justify-content:center}
 </style>
+<script src="https://accounts.google.com/gsi/client" async defer onload="gisReady()"></script>
 </head>
 <body>
-<iframe src="https://script.google.com/macros/s/AKfycbxl38CdSRjlusk31C_tJckyxFqNd1DDErIB096dK6GMtdV6yCplP2fO055Y-HNP3zod/exec" title="Student Accounts" allow="clipboard-write"></iframe>
+<iframe id="app" src="https://script.google.com/macros/s/AKfycbxl38CdSRjlusk31C_tJckyxFqNd1DDErIB096dK6GMtdV6yCplP2fO055Y-HNP3zod/exec" title="Student Accounts" allow="clipboard-write"></iframe>
+<div id="gbtn"></div>
+<script>
+var CLIENT_ID = '729549944483-hhtlm7cn7v3vc0kgmq8613nqkq5o4hlm.apps.googleusercontent.com';
+var KEY = 'pgacct', APP = null, APP_ORIGIN = '', gisOK = false, lastW = 0, want = null;
+
+function getToken() {
+  try {
+    var o = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (o && o.token && o.exp > Date.now()) return o.token;
+    localStorage.removeItem(KEY);
+  } catch (e) {}
+  return '';
+}
+function okOrigin(o) { return /\.googleusercontent\.com$/.test(o) || o === 'https://script.google.com'; }
+function send(o) { if (APP) { try { APP.postMessage(o, APP_ORIGIN); } catch (e) {} } }
+
+window.addEventListener('message', function (ev) {
+  var d = ev.data;
+  if (!d || !d.pgacct || !okOrigin(ev.origin)) return;
+  if (d.pgacct === 'ready') { APP = ev.source; APP_ORIGIN = ev.origin; send({ pgacct: 'hello', token: getToken() }); }
+  if (d.pgacct === 'save') { try { localStorage.setItem(KEY, JSON.stringify({ token: d.token, exp: Date.now() + (d.days || 30) * 864e5 })); } catch (e) {} }
+  if (d.pgacct === 'clear') { try { localStorage.removeItem(KEY); } catch (e) {} }
+  if (d.pgacct === 'signout') { try { localStorage.removeItem(KEY); if (gisOK) google.accounts.id.disableAutoSelect(); } catch (e) {} }
+  if (d.pgacct === 'gbtn') { want = d; placeBtn(); }
+});
+
+function gisReady() {
+  google.accounts.id.initialize({
+    client_id: CLIENT_ID,
+    callback: function (r) { send({ pgacct: 'google', credential: r.credential }); },
+    auto_select: false,
+    ux_mode: 'popup',
+    itp_support: true
+  });
+  gisOK = true;
+  placeBtn();
+}
+
+function placeBtn() {
+  var b = document.getElementById('gbtn');
+  if (!want || !want.show || !gisOK) { b.style.display = 'none'; return; }
+  var w = Math.max(200, Math.min(400, Math.round(want.w)));
+  b.style.left = Math.round(want.x + (want.w - w) / 2) + 'px';
+  b.style.top = Math.round(want.y) + 'px';
+  b.style.width = w + 'px';
+  b.style.display = 'flex';
+  if (w !== lastW) {
+    lastW = w;
+    b.innerHTML = '';
+    google.accounts.id.renderButton(b, { type: 'standard', theme: 'outline', size: 'large', text: 'signin_with', shape: 'pill', width: w, logo_alignment: 'center' });
+  }
+}
+</script>
 </body>
 </html>
